@@ -41,9 +41,20 @@ const ChatPage = ({ user, onLogout }) => {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        setConversations(parsed);
-        if (parsed.length > 0) {
-          setActiveId(parsed[0].id);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          if (parsed[0].messages?.length === 0) {
+            setConversations(parsed);
+            setActiveId(parsed[0].id);
+          } else {
+            const newConv = {
+              id: Date.now().toString(),
+              title: 'New conversation',
+              messages: [],
+              createdAt: new Date().toISOString(),
+            };
+            setConversations([newConv, ...parsed]);
+            setActiveId(newConv.id);
+          }
         } else {
           startNewChat();
         }
@@ -183,9 +194,12 @@ const ChatPage = ({ user, onLogout }) => {
         return conv;
       }));
     } catch (error) {
+      const isAuthError = error.message?.toLowerCase().includes('authentication');
       const errorMessage = {
         role: 'assistant',
-        content: `**Error:** ${error.message}\n\nCheck that the backend and Ollama are running.`,
+        content: isAuthError
+          ? `**Error:** ${error.message}\n\nYour session may have expired. Log out and sign in again.`
+          : `**Error:** ${error.message}\n\nCheck that the backend and Ollama are running.`,
         timestamp: new Date().toISOString()
       };
 

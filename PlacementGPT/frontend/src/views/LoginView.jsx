@@ -39,6 +39,7 @@ const LoginView = ({ onAuthSuccess }) => {
 
     try {
       const result = await signInWithPopup(auth, googleProvider);
+      localStorage.removeItem('placementgpt_token');
       const fbUser = result.user;
       onAuthSuccess({
         id: fbUser.uid,

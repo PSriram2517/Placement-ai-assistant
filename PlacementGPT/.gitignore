@@ -8,5 +8,10 @@ env/
 backend/chroma_db/
 backend/uploads/
 backend/users.db
+backend/.env
+frontend/.env
+*firebase-adminsdk*.json
+serviceAccountKey.json
+.pytest_cache/
 dist/
 build/

@@ -1,7 +1,27 @@
+import logging
 import requests
-import json
-from config import OLLAMA_BASE_URL, OLLAMA_MODEL
+from config import OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_NUM_PREDICT
 from rag import rag_service
+
+logger = logging.getLogger("placementgpt.chatbot")
+
+
+class OllamaUnavailableError(Exception):
+    """Raised when Ollama cannot be reached or times out."""
+    pass
+
+
+class OllamaModelNotFoundError(OllamaUnavailableError):
+    """Raised when the configured Ollama model is not installed."""
+    pass
+
+
+class InvalidQueryError(ValueError):
+    """Raised when a user query is empty or exceeds length limits."""
+    pass
+
+
+MAX_QUERY_LENGTH = 4000
 
 SYSTEM_PROMPT = """You are PlacementGPT, an offline AI placement preparation assistant.
 
@@ -48,6 +68,8 @@ class ChatbotService:
             return True, "connected"
         except requests.exceptions.ConnectionError:
             return False, "Ollama is not running. Open a terminal and run: ollama serve"
+        except requests.exceptions.Timeout:
+            return False, "Ollama timed out while checking available models."
         except Exception as e:
             return False, f"Error connecting to Ollama: {str(e)}"
             
@@ -85,10 +107,16 @@ class ChatbotService:
 
     def ask(self, question: str) -> dict:
         """Process a user question, retrieve context, and generate an answer."""
-        
+        if not question or not question.strip():
+            raise InvalidQueryError("Question cannot be empty")
+        if len(question.strip()) > MAX_QUERY_LENGTH:
+            raise InvalidQueryError(f"Question exceeds {MAX_QUERY_LENGTH} characters")
+
         # 1. Retrieve context from ChromaDB
         context_results = rag_service.search(question, n_results=5)
-        
+        if not context_results:
+            logger.info("No matching documents retrieved from ChromaDB for query")
+
         # 2. Build the prompt
         prompt = self.build_prompt(question, context_results)
         
@@ -97,7 +125,10 @@ class ChatbotService:
             payload = {
                 "model": OLLAMA_MODEL,
                 "prompt": prompt,
-                "stream": False
+                "stream": False,
+                "options": {
+                    "num_predict": OLLAMA_NUM_PREDICT,
+                },
             }
             
             response = requests.post(
@@ -131,8 +162,22 @@ class ChatbotService:
             }
             
         except requests.exceptions.ConnectionError:
-            raise Exception("Ollama is not running. Open a terminal and run: ollama serve")
+            logger.warning("Ollama connection failed at %s", OLLAMA_BASE_URL)
+            raise OllamaUnavailableError("Ollama is not running. Start it locally with: ollama serve")
+        except requests.exceptions.Timeout:
+            logger.warning("Ollama request timed out after 300s for model %s", OLLAMA_MODEL)
+            raise OllamaUnavailableError("Ollama took too long to respond. Please try again.")
+        except requests.exceptions.HTTPError as e:
+            status_code = e.response.status_code if e.response is not None else None
+            if status_code == 404:
+                logger.error("Ollama model '%s' not found (404)", OLLAMA_MODEL)
+                raise OllamaModelNotFoundError(
+                    f"Model '{OLLAMA_MODEL}' is not installed in Ollama. Run: ollama pull {OLLAMA_MODEL}"
+                )
+            logger.error("Ollama HTTP error: %s", e)
+            raise OllamaUnavailableError(f"Ollama returned an error: {e}")
         except Exception as e:
+            logger.exception("Unexpected error generating response")
             raise Exception(f"Error generating response: {str(e)}")
 
 chatbot_service = ChatbotService()

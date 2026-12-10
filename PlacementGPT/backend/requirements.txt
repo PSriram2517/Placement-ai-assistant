@@ -8,3 +8,5 @@ sentence-transformers>=3.0.0
 pypdf>=4.1.0
 langchain-text-splitters>=0.2.0
 pydantic>=2.7.0
+firebase-admin>=6.6.0
+pytest>=8.0.0

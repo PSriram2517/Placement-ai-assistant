@@ -1,7 +1,12 @@
 import axios from 'axios';
+import { auth } from '../firebase';
 
-const API_URL = 'http://localhost:8000';
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 const TOKEN_KEY = 'placementgpt_token';
+
+if (!API_URL) {
+  console.error('VITE_API_URL is not configured. Set VITE_API_URL in frontend/.env before building.');
+}
 
 const api = axios.create({
   baseURL: API_URL,
@@ -10,13 +15,40 @@ const api = axios.create({
   },
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+api.interceptors.request.use(async (config) => {
+  if (auth.currentUser) {
+    try {
+      const firebaseToken = await auth.currentUser.getIdToken();
+      if (firebaseToken) {
+        config.headers.Authorization = `Bearer ${firebaseToken}`;
+        return config;
+      }
+    } catch {
+      // Fall through to local token if Firebase token retrieval fails
+    }
+  }
+
+  const localToken = localStorage.getItem(TOKEN_KEY);
+  if (localToken) {
+    config.headers.Authorization = `Bearer ${localToken}`;
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const requestUrl = error.config?.url || '';
+    if (
+      error.response?.status === 401 &&
+      !requestUrl.includes('/auth/login') &&
+      !requestUrl.includes('/auth/register')
+    ) {
+      localStorage.removeItem(TOKEN_KEY);
+    }
+    return Promise.reject(error);
+  }
+);
 
 const extractError = (error, fallback) => {
   if (error.response?.data?.detail) {

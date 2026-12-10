@@ -3,13 +3,13 @@ import { getAnalytics, isSupported } from 'firebase/analytics';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 
 const firebaseConfig = {
-  apiKey: "AIzaSyAw30GWT4A3VvHr7jrHTpmRF3clUIySCRM",
-  authDomain: "placement-3558b.firebaseapp.com",
-  projectId: "placement-3558b",
-  storageBucket: "placement-3558b.firebasestorage.app",
-  messagingSenderId: "245800904861",
-  appId: "1:245800904861:web:cf9bf8b79aa57454b20c74",
-  measurementId: "G-CYDQ841Y8N",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
 const app = initializeApp(firebaseConfig);
@@ -17,7 +17,7 @@ const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 
 let analytics = null;
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && firebaseConfig.measurementId) {
   isSupported()
     .then((supported) => {
       if (supported) {
@@ -28,4 +28,3 @@ if (typeof window !== 'undefined') {
 }
 
 export { app, auth, googleProvider, analytics };
-

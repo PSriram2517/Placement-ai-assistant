@@ -63,3 +63,16 @@ For Google Sign-In, ensure **Google** is enabled under **Authentication → Sign
 * Frontend: http://localhost:5173
 * Backend: http://localhost:8000
 * API Documentation: http://localhost:8000/docs
+
+## Deployment Notes
+
+1. **Frontend (Static Hosting — Vercel, Netlify, Cloudflare Pages)**
+   * Build command: `npm run build` (outputs `frontend/dist`)
+   * Set `VITE_API_URL` to your deployed backend URL (e.g., `https://api.yourdomain.com`).
+   * Add your deployed frontend domain under **Authentication → Settings → Authorized domains** in the Firebase Console for Google Sign-In.
+
+2. **Backend (VPS / Docker / Persistent VM)**
+   * Set `CORS_ORIGINS` in `backend/.env` to include your deployed frontend URL (comma-separated).
+   * Set `OLLAMA_BASE_URL` to your running Ollama server and ensure `llama3.2:3b` is pulled.
+   * Persist `backend/chroma_db/`, `backend/uploads/`, and `backend/users.db` across restarts.
+   * Start with: `uvicorn app:app --host 0.0.0.0 --port 8000`
